@@ -24,9 +24,6 @@ export interface GenerateOptions {
   models?: string;
 }
 
-/** Schemas that are the database's default and need no prefix in model paths. */
-const defaults = new Set(["public", "main"]);
-
 /**
  * Read the database behind `pool` and write `models.d.ts`, `kysely.d.ts`, and
  * `tables.ts`, then scaffold a model file for every table that has none.
@@ -41,11 +38,7 @@ export async function generate(pool: Pool, options: GenerateOptions = {}) {
   const result = await run({
     source: pool.driver.source(pool.handle),
     generators: [
-      // The model files re-export these with @schema, so they are the OpenAPI schemas.
-      models({
-        files: { declarations: join(types, "models.d.ts") },
-        schema: false,
-      }),
+      models({ files: { declarations: join(types, "models.d.ts") } }),
       kysely({ files: { declarations: join(types, "kysely.d.ts") } }),
       tables({ file: join(types, "tables.ts") }),
       {
@@ -67,7 +60,8 @@ export async function generate(pool: Pool, options: GenerateOptions = {}) {
   for (const relation of resolved!.relations) {
     const file = join(
       modelsDir,
-      ...(defaults.has(relation.schema) ? [] : [relation.schema]),
+      // The default schema's models need no folder.
+      ...(relation.schema === resolved!.defaultSchema ? [] : [relation.schema]),
       relation.name + ".ts",
     );
 
@@ -84,10 +78,12 @@ export async function generate(pool: Pool, options: GenerateOptions = {}) {
 /** The starting content of a model file: its types, table info, and one query. */
 function scaffold(relation: ResolvedRelation, database: ResolvedDatabase) {
   const name = relation.typeName;
-  const schema = schemaModule(database, relation.schema);
   // The default schema's types are re-exported by the root modules.
-  const models = schema === "public" ? "odb" : `odb/${schema}`;
-  const kysely = schema === "public" ? "odb/kysely" : `odb/kysely/${schema}`;
+  const root = relation.schema === database.defaultSchema;
+  const models = root ? "odb" : schemaModule("odb", relation.schema);
+  const kysely = root
+    ? "odb/kysely"
+    : schemaModule("odb/kysely", relation.schema);
   const id = database.identifiers.find(
     (identifier) =>
       identifier.schema === relation.schema && identifier.name === name + "Id",
