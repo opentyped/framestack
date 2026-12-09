@@ -1,14 +1,14 @@
 {
   "components": {
     "schemas": {
-      "db.Todo": {
+      "models.Todo": {
         "additionalProperties": false,
         "properties": {
           "done": {
             "type": "number"
           },
           "id": {
-            "$ref": "#/components/schemas/db.TodoId"
+            "$ref": "#/components/schemas/models.TodoId"
           },
           "title": {
             "maxLength": 200,
@@ -23,7 +23,7 @@
         ],
         "type": "object"
       },
-      "db.TodoId": {
+      "models.TodoId": {
         "type": "number"
       }
     }
@@ -44,7 +44,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/db.Todo"
+                    "$ref": "#/components/schemas/models.Todo"
                   },
                   "type": "array"
                 }
@@ -83,7 +83,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/db.Todo"
+                  "$ref": "#/components/schemas/models.Todo"
                 }
               }
             },
@@ -113,7 +113,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/db.Todo"
+                  "$ref": "#/components/schemas/models.Todo"
                 }
               }
             },
@@ -163,7 +163,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/db.Todo"
+                  "$ref": "#/components/schemas/models.Todo"
                 }
               }
             },

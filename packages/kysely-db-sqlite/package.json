@@ -12,7 +12,7 @@
   "dependencies": {
     "@opentyped/framestack-error": "0.1.0",
     "@opentyped/framestack-kysely-db": "0.1.0",
-    "@opentyped/odb-adapters-sqlite": "0.1.1"
+    "@opentyped/odb-adapters-sqlite": "0.2.0"
   },
   "peerDependencies": {
     "kysely": "^0.28.0"

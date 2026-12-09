@@ -184,53 +184,6 @@ test(
         ]),
       );
 
-      // Until the next odb release, odb also comes from the sibling checkout.
-      const odb = resolve(import.meta.dirname, "../../odb/packages");
-      const oapiFetch = execFileSync(
-        "npm",
-        ["pack", "--silent", "--pack-destination", root],
-        {
-          cwd: resolve(import.meta.dirname, "../../oapi/packages/fetch"),
-          encoding: "utf8",
-        },
-      ).trim();
-      const overrides = Object.fromEntries(
-        ["db", "kysely", "models", "adapters/pg", "adapters/sqlite"].map(
-          (path) => {
-            const file = execFileSync(
-              "npm",
-              ["pack", "--silent", "--pack-destination", root],
-              { cwd: join(odb, path), encoding: "utf8" },
-            ).trim();
-
-            return [
-              `@opentyped/odb-${path.replace("/", "-")}`,
-              `file:${join(root, file)}`,
-            ];
-          },
-        ),
-      );
-      // Until the next oapi release, so is oapi-fetch (client middleware).
-      local["@opentyped/oapi-fetch"] = `file:${join(root, oapiFetch)}`;
-      // And oapi-compiler (namespaced source models).
-      local["@opentyped/oapi-compiler"] = `file:${join(
-        root,
-        execFileSync("npm", ["pack", "--silent", "--pack-destination", root], {
-          cwd: resolve(import.meta.dirname, "../../oapi/packages/compiler"),
-          encoding: "utf8",
-        }).trim(),
-      )}`;
-      // And vite-express-rsc (private folders, useLocals).
-      local["@opentyped/vite-express-rsc"] = `file:${join(
-        root,
-        execFileSync("npm", ["pack", "--silent", "--pack-destination", root], {
-          cwd: resolve(
-            import.meta.dirname,
-            "../../vite-express-rsc/packages/vite-express-rsc",
-          ),
-          encoding: "utf8",
-        }).trim(),
-      )}`;
       const manifest = join(app, "package.json");
 
       const pkg = JSON.parse(readFileSync(manifest, "utf8"));
@@ -244,11 +197,7 @@ test(
 
       writeFileSync(
         manifest,
-        JSON.stringify(
-          { ...pkg, overrides: { ...local, ...overrides } },
-          null,
-          2,
-        ),
+        JSON.stringify({ ...pkg, overrides: local }, null, 2),
       );
       npm("install", "--no-audit", "--no-fund");
 

@@ -31,15 +31,5 @@
     "eslint": "10.13.0",
     "prettier": "3.6.2",
     "typescript": "5.9.3"
-  },
-  "overrides": {
-    "@opentyped/odb-db": "file:../odb/packages/db",
-    "@opentyped/odb-kysely": "file:../odb/packages/kysely",
-    "@opentyped/odb-models": "file:../odb/packages/models",
-    "@opentyped/odb-adapters-pg": "file:../odb/packages/adapters/pg",
-    "@opentyped/odb-adapters-sqlite": "file:../odb/packages/adapters/sqlite",
-    "@opentyped/oapi-fetch": "file:../oapi/packages/fetch",
-    "@opentyped/vite-express-rsc": "file:../vite-express-rsc/packages/vite-express-rsc",
-    "@opentyped/oapi-compiler": "file:../oapi/packages/compiler"
   }
 }
