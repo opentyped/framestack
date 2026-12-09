@@ -1,6 +1,15 @@
 import type { Rule } from "eslint";
 import { dirname } from "node:path";
-import { appOf, inside, onImport, segments } from "../paths.js";
+
+import {
+  appPath,
+  directories,
+  inside,
+  type Layout,
+  onImport,
+  resolveImport,
+  segments,
+} from "../paths.js";
 
 /** The route folder a module belongs to: its folder without trailing `_private` parts. */
 function scopeOf(path: string): string[] {
@@ -11,34 +20,39 @@ function scopeOf(path: string): string[] {
 }
 
 /**
- * Inside src/app, a module may import only from its own route folder or its
- * ancestors: deeper code may use shallower code, never the reverse or a sibling.
- * Code outside src/app never imports from it.
+ * Inside the route directory, a module may import only from its own route
+ * folder or its ancestors: deeper code may use shallower code, never the
+ * reverse or a sibling. Code outside the route directory never imports from it.
  */
-export const importScope: Rule.RuleModule = {
+export const importScope = (layout: Layout): Rule.RuleModule => ({
   meta: {
     type: "problem",
     docs: { description: "Import only from the same or an ancestor route" },
     messages: {
       deeper:
         "'{{target}}' belongs to /{{scope}}; it can be imported only from there or deeper.",
-      outside: "Code outside src/app cannot import from src/app.",
+      outside: "Code outside {{directory}} cannot import from {{directory}}.",
     },
     schema: [],
   },
   create(context) {
-    const app = appOf(context);
+    const { app } = directories(context, layout);
     const importer = inside(app, context.filename);
 
-    return onImport(context, (node, target) => {
-      const path = inside(app, target);
+    return onImport((node, source) => {
+      const target = resolveImport(context, source, layout);
+      const path = target === undefined ? undefined : inside(app, target);
 
       if (path === undefined) {
         return;
       }
 
       if (importer === undefined) {
-        context.report({ node, messageId: "outside" });
+        context.report({
+          node,
+          messageId: "outside",
+          data: { directory: appPath(layout) },
+        });
         return;
       }
 
@@ -54,4 +68,4 @@ export const importScope: Rule.RuleModule = {
       }
     });
   },
-};
+});

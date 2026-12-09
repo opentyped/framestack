@@ -1,53 +1,60 @@
 import type { Rule } from "eslint";
-import { resolve } from "node:path";
-import { inside, segments } from "../paths.js";
+import { basename, isAbsolute } from "node:path";
 
-const word = "[a-z][a-z0-9]*";
-// Folders: `name`, private `_name`, group `(name)`, params `[name]` and `[...name]`.
-const folder = new RegExp(
-  `^(${word}|_${word}|\\(${word}\\)|\\[(\\.\\.\\.)?${word}\\])$`,
-);
-// Files: `name.ext` or a test `name_test.ext`; extensions are lowercase too.
-const file = new RegExp(`^${word}(_test)?(\\.[a-z0-9]+)+$`);
-// Model files are named after their SQL table, e.g. `auth_user.ts`.
-const model = /^[a-z][a-z0-9_]*(\.[a-z0-9]+)+$/;
+import { directories, inside, type Layout } from "../paths.js";
 
-/** Require single lowercase words for every folder and file below src/. */
-export const filenames: Rule.RuleModule = {
+interface Options {
+  /** The most words a file name may have; unlimited when omitted. */
+  maxWords?: number;
+}
+
+const snake = /^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$/;
+// Dot suffixes after the name: `.test`, `.d`, `.tsx`.
+const suffix = /^[a-z0-9]+$/;
+
+/** Require snake_case file names, with at most `maxWords` words, below the source root. Folders are not checked. */
+export const filenames = (layout: Layout): Rule.RuleModule => ({
   meta: {
     type: "suggestion",
-    docs: { description: "Use single lowercase words for files and folders" },
-    messages: {
-      folder:
-        "Folder '{{name}}' must be one lowercase word (or _private, (group), [param], [...rest]).",
-      file: "File '{{name}}' must be one lowercase word, e.g. 'button.tsx'.",
-    },
-    schema: [],
+    docs: { description: "Use snake_case file names" },
+    messages: { file: "File '{{name}}' must be snake_case{{limit}}." },
+    schema: [
+      {
+        type: "object",
+        properties: { maxWords: { type: "integer", minimum: 1 } },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
+    const { maxWords }: Options = context.options[0] ?? {};
+    const limit =
+      maxWords === undefined
+        ? ""
+        : ` with at most ${maxWords} word${maxWords === 1 ? "" : "s"}`;
+
     return {
       Program(node) {
-        const path = inside(resolve(context.cwd, "src"), context.filename);
-
-        if (path === undefined) {
+        // Code linted without a file name, e.g. from stdin, has no name to check.
+        if (
+          !isAbsolute(context.filename) ||
+          inside(directories(context, layout).root, context.filename) ===
+            undefined
+        ) {
           return;
         }
 
-        const parts = segments(path);
-        const name = parts.pop()!;
+        const name = basename(context.filename);
+        const [base, ...suffixes] = name.split(".");
 
-        for (const part of parts) {
-          if (!folder.test(part)) {
-            context.report({ node, messageId: "folder", data: { name: part } });
-          }
-        }
-
-        const valid = parts[0] === "models" ? model : file;
-
-        if (!valid.test(name)) {
-          context.report({ node, messageId: "file", data: { name } });
+        if (
+          !snake.test(base!) ||
+          (maxWords !== undefined && base!.split("_").length > maxWords) ||
+          !suffixes.every((part) => suffix.test(part))
+        ) {
+          context.report({ node, messageId: "file", data: { name, limit } });
         }
       },
     };
   },
-};
+});

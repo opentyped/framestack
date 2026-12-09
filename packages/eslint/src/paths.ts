@@ -1,17 +1,31 @@
 import type { Rule } from "eslint";
 import type { Node } from "estree";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 
-/** Route convention files; the router loads them, nothing imports them. */
-export const conventions = new Set([
-  "page",
-  "layout",
-  "middleware",
-  "route",
-  "routes",
-  "loading",
-  "error",
-]);
+/** Where a project keeps its source, routes, and import alias; set once per plugin. */
+export interface Layout {
+  /** The source root, relative to ESLint's cwd. */
+  root: string;
+  /** The route directory, relative to `root`. */
+  app: string;
+  /** The import prefix that resolves to `root`. */
+  alias: string;
+}
+
+/** The layout's absolute source root and route directory for a linted file. */
+export function directories(
+  context: Rule.RuleContext,
+  layout: Layout,
+): { root: string; app: string } {
+  const root = resolve(context.cwd, layout.root);
+
+  return { root, app: resolve(root, layout.app) };
+}
+
+/** The route directory as messages show it, e.g. `src/app`. */
+export function appPath(layout: Layout): string {
+  return posix.join(layout.root, layout.app);
+}
 
 /** Split a path into `/`-separated segments, dropping empty ones. */
 export function segments(path: string): string[] {
@@ -34,33 +48,53 @@ export function stem(name: string): string {
   return name.split(".")[0]!;
 }
 
-/** The app directory of the linted project (`src/app`). */
-export function appOf(context: Rule.RuleContext): string {
-  return resolve(context.cwd, "src/app");
+/** The file an import specifier points at: relative to the linted file, or through the alias. */
+export function resolveImport(
+  context: Rule.RuleContext,
+  source: string,
+  layout: Layout,
+): string | undefined {
+  if (source.startsWith(".")) {
+    return resolve(dirname(context.filename), source);
+  }
+
+  return source.startsWith(layout.alias)
+    ? resolve(context.cwd, layout.root, source.slice(layout.alias.length))
+    : undefined;
 }
 
-/** Report every relative or `~/` import, re-export, and dynamic import with its resolved path. */
-export function onImport(
-  context: Rule.RuleContext,
-  check: (node: Node, target: string) => void,
-): Rule.RuleListener {
-  const visit = (node: Node, source: unknown) => {
-    if (typeof source !== "string") {
-      return;
-    }
+/** TypeScript's `import type` / `export type` markers, which estree doesn't model. */
+interface Kinds {
+  importKind?: string;
+  exportKind?: string;
+  specifiers?: Kinds[];
+}
 
-    if (source.startsWith("~/")) {
-      check(node, resolve(context.cwd, "src", source.slice(2)));
-    } else if (source.startsWith(".")) {
-      check(node, resolve(dirname(context.filename), source));
+/** Whether TypeScript erases an import or re-export, so nothing is loaded at runtime. */
+function erased(node: Kinds): boolean {
+  const kind = (item: Kinds) =>
+    item.importKind === "type" || item.exportKind === "type";
+
+  return (
+    kind(node) || (!!node.specifiers?.length && node.specifiers.every(kind))
+  );
+}
+
+/** Call `check` with every string source of an import, re-export, and dynamic import. */
+export function onImport(
+  check: (node: Node, source: string, typeOnly: boolean) => void,
+): Rule.RuleListener {
+  const visit = (node: Node, source: unknown, parent?: object) => {
+    if (typeof source === "string") {
+      check(node, source, parent !== undefined && erased(parent as Kinds));
     }
   };
 
   return {
-    ImportDeclaration: (node) => visit(node.source, node.source.value),
-    ExportAllDeclaration: (node) => visit(node.source, node.source.value),
+    ImportDeclaration: (node) => visit(node.source, node.source.value, node),
+    ExportAllDeclaration: (node) => visit(node.source, node.source.value, node),
     ExportNamedDeclaration: (node) =>
-      node.source && visit(node.source, node.source.value),
+      node.source && visit(node.source, node.source.value, node),
     ImportExpression: (node) =>
       node.source.type === "Literal" && visit(node.source, node.source.value),
   };

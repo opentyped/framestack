@@ -1,29 +1,61 @@
 import type { Rule } from "eslint";
 import { basename } from "node:path";
+
 import {
-  appOf,
-  conventions,
+  appPath,
+  directories,
   inside,
+  type Layout,
   onImport,
+  resolveImport,
   segments,
   stem,
 } from "../paths.js";
 
+interface Options {
+  /** Stems of route convention files; the router loads them, nothing imports them. */
+  names?: string[];
+}
+
+const defaultNames = [
+  "page",
+  "layout",
+  "middleware",
+  "route",
+  "routes",
+  "loading",
+  "error",
+];
+
 /** Forbid importing page, layout, middleware, and other route files. */
-export const noConventionImports: Rule.RuleModule = {
+export const noConventionImports = (layout: Layout): Rule.RuleModule => ({
   meta: {
     type: "problem",
     docs: { description: "Route convention files are never imported" },
     messages: {
       convention:
-        "'{{name}}' is a route file loaded by the router; move shared code into a _private folder or src/lib.",
+        "'{{name}}' is a route file loaded by the router; move shared code into a _private folder or outside {{directory}}.",
     },
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: { names: { type: "array", items: { type: "string" } } },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
-    const app = appOf(context);
+    const { names = defaultNames }: Options = context.options[0] ?? {};
+    const { app } = directories(context, layout);
+    const conventions = new Set(names);
 
-    return onImport(context, (node, target) => {
+    return onImport((node, source) => {
+      const target = resolveImport(context, source, layout);
+
+      if (target === undefined) {
+        return;
+      }
+
       const path = inside(app, target);
       const name = stem(basename(target));
 
@@ -33,8 +65,12 @@ export const noConventionImports: Rule.RuleModule = {
         conventions.has(name) &&
         !segments(path).some((part) => part.startsWith("_"))
       ) {
-        context.report({ node, messageId: "convention", data: { name } });
+        context.report({
+          node,
+          messageId: "convention",
+          data: { name, directory: appPath(layout) },
+        });
       }
     });
   },
-};
+});

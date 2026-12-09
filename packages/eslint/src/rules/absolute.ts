@@ -1,22 +1,44 @@
 import type { Rule } from "eslint";
 
-import { onImport } from "../paths.js";
+import { type Layout, onImport } from "../paths.js";
 
-/** Require `~/` imports instead of climbing out of a folder with `../`. */
-export const absoluteImports: Rule.RuleModule = {
+interface Options {
+  /** `parent` reports `../` imports; `all` reports `./` imports too. */
+  relative?: "parent" | "all";
+}
+
+/** Require imports through the layout's alias instead of relative paths. */
+export const absoluteImports = (layout: Layout): Rule.RuleModule => ({
   meta: {
     type: "suggestion",
-    docs: { description: "Import through ~/ instead of ../" },
-    messages: { parent: "Import '{{source}}' through ~/ instead of ../." },
-    schema: [],
+    docs: {
+      description: "Import through the alias instead of a relative path",
+    },
+    messages: {
+      relative: "Import '{{source}}' through {{alias}} instead of {{prefix}}.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: { relative: { enum: ["parent", "all"] } },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
-    return onImport(context, (node) => {
-      const source = (node as { value?: unknown }).value;
+    const { relative = "parent" }: Options = context.options[0] ?? {};
+    const prefixes = relative === "all" ? ["../", "./"] : ["../"];
 
-      if (typeof source === "string" && source.startsWith("../")) {
-        context.report({ node, messageId: "parent", data: { source } });
+    return onImport((node, source) => {
+      const prefix = prefixes.find((item) => source.startsWith(item));
+
+      if (prefix !== undefined) {
+        context.report({
+          node,
+          messageId: "relative",
+          data: { source, alias: layout.alias, prefix },
+        });
       }
     });
   },
-};
+});
