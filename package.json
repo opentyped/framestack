@@ -10,7 +10,7 @@
     "example"
   ],
   "scripts": {
-    "build": "npm run build -w packages/eslint -w packages/error -w packages/kysely-db -w packages/kysely-db-sqlite -w packages/kysely-db-pg -w packages/kysely-db-pglite -w packages/crud -w packages/framestack -w packages/create-framestack-app",
+    "build": "npm run build -w packages/eslint -w packages/error -w packages/kysely-db -w packages/kysely-db-sqlite -w packages/kysely-db-pg -w packages/kysely-db-pglite -w packages/crud -w packages/framestack -w packages/deploy -w packages/create-framestack-app",
     "dev": "npm run dev -w example",
     "generate": "npm run generate -w example",
     "lint": "npm run lint -w example",
@@ -20,7 +20,7 @@
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run build && npm run lint && npm run typecheck && npm test",
     "prepack:packages": "node --input-type=module -e \"import { rmSync, mkdirSync } from 'node:fs'; rmSync('.release', { recursive: true, force: true }); mkdirSync('.release')\"",
-    "pack:packages": "npm pack --workspace packages/create-framestack-app --workspace packages/crud --workspace packages/error --workspace packages/eslint --workspace packages/framestack --workspace packages/kysely-db --workspace packages/kysely-db-pg --workspace packages/kysely-db-pglite --workspace packages/kysely-db-sqlite --ignore-scripts --pack-destination .release"
+    "pack:packages": "npm pack --workspace packages/create-framestack-app --workspace packages/crud --workspace packages/deploy --workspace packages/error --workspace packages/eslint --workspace packages/framestack --workspace packages/kysely-db --workspace packages/kysely-db-pg --workspace packages/kysely-db-pglite --workspace packages/kysely-db-sqlite --ignore-scripts --pack-destination .release"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

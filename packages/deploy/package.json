@@ -1,0 +1,28 @@
+{
+  "name": "@opentyped/framestack-deploy",
+  "version": "0.1.0",
+  "description": "Package a framestack build for a host: Vercel, or a standalone Node folder.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@vercel/nft": "1.11.22"
+  },
+  "peerDependencies": {
+    "vite": "^8.3.5"
+  }
+}

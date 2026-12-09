@@ -5,3 +5,4 @@ dist/
 .DS_Store
 packages/create-framestack-app/template/
 .release/
+packages/deploy/.fixture/
